@@ -9,14 +9,12 @@ import {
   type SupermemoryClientLike,
 } from "./format.js";
 import { formatError, stripPrivate } from "./privacy.js";
-import type { MemoryScope, NamespaceContext } from "./scope.js";
 
 export interface SupermemoryToolParams {
   action: "search" | "add" | "forget" | "profile";
   query?: string;
   content?: string;
   memory_id?: string;
-  scope?: MemoryScope;
   limit?: number;
 }
 
@@ -27,7 +25,7 @@ function clampLimit(limit: number | undefined): number {
 
 export function buildToolExecute(
   client: SupermemoryClientLike,
-  getNamespaces: () => NamespaceContext,
+  getProjectNamespace: () => string,
   config: SupermemoryConfig,
 ): (
   params: SupermemoryToolParams,
@@ -37,9 +35,7 @@ export function buildToolExecute(
   details: Record<string, unknown>;
 }> {
   return async (params: SupermemoryToolParams, signal?: AbortSignal) => {
-    const scope: MemoryScope = params.scope === "user" ? "user" : "project";
-    const namespaces = getNamespaces();
-    const ns = scope === "user" ? namespaces.userNs : namespaces.projectNs;
+    const ns = getProjectNamespace();
     const reqOpts = signal ? { abortSignal: signal } : undefined;
 
     try {
@@ -61,7 +57,7 @@ export function buildToolExecute(
           const results = res.results ?? [];
           return {
             content: [{ type: "text" as const, text: formatSearchToolOutput(results) }],
-            details: { scope, namespace: ns, matchCount: results.length },
+            details: { namespace: ns, matchCount: results.length },
           };
         }
 
@@ -85,10 +81,10 @@ export function buildToolExecute(
             content: [
               {
                 type: "text" as const,
-                text: `Memory queued in ${scope} scope (${ns}). id=${res.id} status=${res.status}`,
+                text: `Memory queued (${ns}). id=${res.id} status=${res.status}`,
               },
             ],
-            details: { scope, namespace: ns, id: res.id, status: res.status },
+            details: { namespace: ns, id: res.id, status: res.status },
           };
         }
 
@@ -106,11 +102,11 @@ export function buildToolExecute(
                 {
                   type: "text" as const,
                   text: truncateOutput(
-                    `Forgot ${count} memory item(s) in ${scope} scope (${ns}).${errNote}`,
+                    `Forgot ${count} memory item(s) (${ns}).${errNote}`,
                   ),
                 },
               ],
-              details: { scope, namespace: ns, count, errors: res.errors ?? [] },
+              details: { namespace: ns, count, errors: res.errors ?? [] },
             };
           }
 
@@ -129,17 +125,17 @@ export function buildToolExecute(
               content: [
                 {
                   type: "text" as const,
-                  text: `No matching memories found to forget in ${scope} scope (${ns}).`,
+                  text: `No matching memories found to forget (${ns}).`,
                 },
               ],
-              details: { scope, namespace: ns, dryRun: true, matchCount: 0 },
+              details: { namespace: ns, dryRun: true, matchCount: 0 },
             };
           }
 
           const lines = matches.map((m) => `- [${m.id}] ${m.memory}`);
           const text = truncateOutput(
             [
-              `Candidate memories in ${scope} scope (${ns}):`,
+              `Candidate memories (${ns}):`,
               ...lines,
               "",
               "Dry run only. Call again with memory_id to delete.",
@@ -148,7 +144,6 @@ export function buildToolExecute(
           return {
             content: [{ type: "text" as const, text }],
             details: {
-              scope,
               namespace: ns,
               dryRun: true,
               matchCount: matches.length,
@@ -163,11 +158,10 @@ export function buildToolExecute(
             content: [
               {
                 type: "text" as const,
-                text: formatProfileToolOutput(scope, ns, res.profile),
+                text: formatProfileToolOutput(ns, res.profile),
               },
             ],
             details: {
-              scope,
               namespace: ns,
               staticCount: res.profile?.static?.length ?? 0,
               dynamicCount: res.profile?.dynamic?.length ?? 0,
@@ -184,16 +178,15 @@ export function buildToolExecute(
 export function registerSupermemoryTool(
   pi: ExtensionAPI,
   client: SupermemoryClientLike,
-  getNamespaces: () => NamespaceContext,
+  getProjectNamespace: () => string,
   config: SupermemoryConfig,
 ): void {
-  const exec = buildToolExecute(client, getNamespaces, config);
+  const exec = buildToolExecute(client, getProjectNamespace, config);
   const promptGuidelines = [
-    'Use supermemory with action "search" when recalling prior project decisions, conventions, or context not in the current conversation',
+    'Use supermemory with action "search" when recalling prior decisions, conventions, or context not in the current conversation',
     'Use supermemory with action "add" to store one concise, standalone durable fact per call (preferences, architectural decisions, conventions, or gotchas with concrete names/paths/versions; skip debug chatter and never store secrets)',
-    'Use supermemory with action "profile" to inspect the maintained static/dynamic profile for a scope',
+    'Use supermemory with action "profile" to inspect the maintained static/dynamic profile for this workspace',
     'Use supermemory with action "forget" by memory_id to remove outdated or wrong memories; passing only query runs a dry-run preview without deleting',
-    'Default scope is "project"; use scope "user" only for cross-project personal preferences',
     ...(config.addInstructions
       ? [`Additional rules for action "add": ${config.addInstructions}`]
       : []),
@@ -203,8 +196,8 @@ export function registerSupermemoryTool(
     name: "supermemory",
     label: "Supermemory",
     description:
-      "Search, add, inspect profile, or forget persistent memories via Supermemory v5. Default scope is 'project' (this repository); use 'user' only for cross-project personal preferences.",
-    promptSnippet: "Persistent project and user memory via Supermemory",
+      "Search, add, inspect profile, or forget persistent workspace memories via Supermemory v5.",
+    promptSnippet: "Persistent workspace memory via Supermemory",
     promptGuidelines,
     parameters: Type.Object({
       action: StringEnum(["search", "add", "forget", "profile"] as const, {
@@ -224,12 +217,6 @@ export function registerSupermemoryTool(
       memory_id: Type.Optional(
         Type.String({
           description: 'Memory ID to delete for action "forget".',
-        }),
-      ),
-      scope: Type.Optional(
-        StringEnum(["project", "user"] as const, {
-          description:
-            'Namespace scope: "project" (default, current repository) or "user" (cross-project preferences).',
         }),
       ),
       limit: Type.Optional(

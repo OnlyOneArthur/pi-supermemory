@@ -3,27 +3,6 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-export type MemoryScope = "project" | "user";
-
-export interface NamespaceContext {
-  projectNs: string;
-  userNs: string;
-}
-
-export function sanitizeSegment(input: string, maxLen?: number): string {
-  let s = input
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-  if (maxLen !== undefined && s.length > maxLen) {
-    s = s.slice(0, maxLen).replace(/-+$/g, "");
-  }
-
-  return s || "default";
-}
-
 function runGit(args: string[], cwd: string): string | null {
   try {
     const out = execFileSync("git", args, {
@@ -160,8 +139,4 @@ export function resolveProjectNamespace(cwd: string): string {
     .slice(0, 16);
 
   return `repo_${shortName}__${hash}`;
-}
-
-export function resolveUserNamespace(userId: string): string {
-  return `user_${sanitizeSegment(userId)}`;
 }

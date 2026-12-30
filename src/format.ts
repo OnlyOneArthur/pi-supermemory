@@ -3,7 +3,6 @@ import type {
   SearchResponse,
   Supermemory,
 } from "supermemory";
-import type { MemoryScope } from "./scope.js";
 
 export type SupermemoryClientLike = Pick<
   Supermemory,
@@ -64,17 +63,16 @@ export function buildContextMessage(sections: string[], maxChars: number): strin
 }
 
 export function formatProfileToolOutput(
-  scope: MemoryScope,
   ns: string,
   profile: ProfileResponse["profile"] | null | undefined,
 ): string {
   const staticItems = profile?.static ?? [];
   const dynamicItems = profile?.dynamic ?? [];
   if (staticItems.length === 0 && dynamicItems.length === 0) {
-    return `No profile memories found in ${scope} scope (${ns}).`;
+    return `No profile memories found (${ns}).`;
   }
 
-  const parts: string[] = [`Profile for ${scope} scope (${ns}):`];
+  const parts: string[] = [`Profile (${ns}):`];
   if (staticItems.length > 0) {
     parts.push("\nStatic:");
     for (const item of staticItems) {

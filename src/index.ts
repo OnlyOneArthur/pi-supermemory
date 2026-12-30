@@ -39,9 +39,9 @@ export function createExtension(deps: CreateExtensionDeps = {}) {
     }
 
     const client = createClient(config);
-    const { getNamespaces } = registerSupermemoryLifecycle(pi, client, config);
-    registerSupermemoryTool(pi, client, getNamespaces, config);
-    registerSupermemoryCommands(pi, client, getNamespaces);
+    const { getProjectNamespace } = registerSupermemoryLifecycle(pi, client, config);
+    registerSupermemoryTool(pi, client, getProjectNamespace, config);
+    registerSupermemoryCommands(pi, client, getProjectNamespace);
   };
 }
 

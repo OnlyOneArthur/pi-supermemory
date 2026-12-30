@@ -1,18 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { SupermemoryClientLike } from "./format.js";
 import { formatError, stripPrivate } from "./privacy.js";
-import type { MemoryScope, NamespaceContext } from "./scope.js";
-
-function parseScopedArgs(rawArgs: string): { scope: MemoryScope; text: string } {
-  const trimmed = rawArgs.trim();
-  if (trimmed === "--user") {
-    return { scope: "user", text: "" };
-  }
-  if (trimmed.startsWith("--user ")) {
-    return { scope: "user", text: trimmed.slice("--user ".length).trim() };
-  }
-  return { scope: "project", text: trimmed };
-}
 
 function truncateLabel(text: string, maxLen = 100): string {
   const singleLine = text.replace(/\s+/g, " ").trim();
@@ -23,14 +11,14 @@ function truncateLabel(text: string, maxLen = 100): string {
 export function registerSupermemoryCommands(
   pi: ExtensionAPI,
   client: SupermemoryClientLike,
-  getNamespaces: () => NamespaceContext,
+  getProjectNamespace: () => string,
 ): void {
   pi.registerCommand("remember", {
-    description: "Store a memory in Supermemory (prefix with --user for user scope)",
+    description: "Store a memory in Supermemory",
     async handler(args, ctx) {
-      const { scope, text } = parseScopedArgs(args);
+      const text = args.trim();
       if (!text) {
-        ctx.ui.notify("Usage: /remember [--user] <text>", "warning");
+        ctx.ui.notify("Usage: /remember <text>", "warning");
         return;
       }
 
@@ -40,18 +28,14 @@ export function registerSupermemoryCommands(
         return;
       }
 
-      const namespaces = getNamespaces();
-      const ns = scope === "user" ? namespaces.userNs : namespaces.projectNs;
+      const ns = getProjectNamespace();
 
       try {
         const res = await client.add(ns, {
           content: cleaned,
           metadata: { source: "pi" },
         });
-        ctx.ui.notify(
-          `Remembered in ${scope} scope (${res.id}, ${res.status}).`,
-          "info",
-        );
+        ctx.ui.notify(`Remembered (${res.id}, ${res.status}).`, "info");
       } catch (err) {
         ctx.ui.notify(`Failed to store memory: ${formatError(err)}`, "error");
       }
@@ -59,21 +43,20 @@ export function registerSupermemoryCommands(
   });
 
   pi.registerCommand("forget", {
-    description: "Search and delete memories from Supermemory (prefix with --user for user scope)",
+    description: "Search and delete memories from Supermemory",
     async handler(args, ctx) {
       if (!ctx.hasUI) {
         ctx.ui.notify("/forget requires an interactive UI.", "warning");
         return;
       }
 
-      const { scope, text } = parseScopedArgs(args);
+      const text = args.trim();
       if (!text) {
-        ctx.ui.notify("Usage: /forget [--user] <query>", "warning");
+        ctx.ui.notify("Usage: /forget <query>", "warning");
         return;
       }
 
-      const namespaces = getNamespaces();
-      const ns = scope === "user" ? namespaces.userNs : namespaces.projectNs;
+      const ns = getProjectNamespace();
 
       try {
         const preview = await client.memories.forgetMatching(ns, {
@@ -93,10 +76,7 @@ export function registerSupermemoryCommands(
         const cancelOption = "Cancel";
         const options = [...itemOptions, allOption, cancelOption];
 
-        const choice = await ctx.ui.select(
-          `Select memory to forget (${scope} scope):`,
-          options,
-        );
+        const choice = await ctx.ui.select("Select memory to forget:", options);
         if (!choice || choice === cancelOption) {
           return;
         }
@@ -105,7 +85,7 @@ export function registerSupermemoryCommands(
         let confirmMessage: string;
         if (choice === allOption) {
           idsToDelete = matches.map((m) => m.id);
-          confirmMessage = `Delete all ${idsToDelete.length} matching memories from ${scope} scope?`;
+          confirmMessage = `Delete all ${idsToDelete.length} matching memories?`;
         } else {
           const idx = itemOptions.indexOf(choice);
           if (idx < 0) return;
@@ -121,7 +101,7 @@ export function registerSupermemoryCommands(
 
         const res = await client.memories.forget(ns, { ids: idsToDelete });
         ctx.ui.notify(
-          `Forgot ${res.count ?? idsToDelete.length} memory item(s) from ${scope} scope.`,
+          `Forgot ${res.count ?? idsToDelete.length} memory item(s).`,
           "info",
         );
       } catch (err) {

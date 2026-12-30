@@ -7,11 +7,7 @@ import {
   type SupermemoryClientLike,
 } from "./format.js";
 import { formatError, stripPrivate } from "./privacy.js";
-import {
-  resolveProjectNamespace,
-  resolveUserNamespace,
-  type NamespaceContext,
-} from "./scope.js";
+import { resolveProjectNamespace } from "./scope.js";
 
 const PRELOAD_REQUEST_OPTS = { timeoutInSeconds: 8, maxRetries: 1 } as const;
 const MAX_CAPTURE_CHARS = 8000;
@@ -68,26 +64,22 @@ export function registerSupermemoryLifecycle(
   pi: ExtensionAPI,
   client: SupermemoryClientLike,
   config: SupermemoryConfig,
-): { getNamespaces: () => NamespaceContext } {
-  const namespaces: NamespaceContext = {
-    projectNs: resolveProjectNamespace(process.cwd()),
-    userNs: resolveUserNamespace(config.userId),
-  };
+): { getProjectNamespace: () => string } {
+  let projectNs = resolveProjectNamespace(process.cwd());
 
   let needsPreload = true;
   let preloadWarned = false;
   let initializedFromSession = false;
 
-  function updateNamespaces(cwd: string): void {
-    namespaces.projectNs = resolveProjectNamespace(cwd);
-    namespaces.userNs = resolveUserNamespace(config.userId);
+  function updateNamespace(cwd: string): void {
+    projectNs = resolveProjectNamespace(cwd);
     initializedFromSession = true;
   }
 
   pi.on("session_start", async (_event, ctx) => {
     needsPreload = true;
     preloadWarned = false;
-    updateNamespaces(ctx.cwd);
+    updateNamespace(ctx.cwd);
   });
 
   pi.on("session_compact", async () => {
@@ -97,39 +89,32 @@ export function registerSupermemoryLifecycle(
   pi.on("before_agent_start", async (event, ctx) => {
     try {
       if (!initializedFromSession && ctx?.cwd) {
-        updateNamespaces(ctx.cwd);
+        updateNamespace(ctx.cwd);
       }
 
       const sections: string[] = [];
 
       if (needsPreload && config.autoRecall !== "off") {
         needsPreload = false;
-        const [userRes, projectRes] = await Promise.allSettled([
-          client.profile(namespaces.userNs, undefined, PRELOAD_REQUEST_OPTS),
-          client.profile(namespaces.projectNs, undefined, PRELOAD_REQUEST_OPTS),
-        ]);
-
-        const errors: string[] = [];
-        if (userRes.status === "fulfilled") {
-          const sec = formatProfileSection("User profile", userRes.value?.profile);
-          if (sec) sections.push(sec);
-        } else {
-          errors.push(formatError(userRes.reason));
-        }
-
-        if (projectRes.status === "fulfilled") {
-          const sec = formatProfileSection("Project memories", projectRes.value?.profile);
-          if (sec) sections.push(sec);
-        } else {
-          errors.push(formatError(projectRes.reason));
-        }
-
-        if (errors.length > 0 && !preloadWarned) {
-          preloadWarned = true;
-          ctx?.ui?.notify(
-            `[supermemory] Preload warning: ${errors[0]}`,
-            "warning",
+        try {
+          const projectRes = await client.profile(
+            projectNs,
+            undefined,
+            PRELOAD_REQUEST_OPTS,
           );
+          const sec = formatProfileSection(
+            "Project memories",
+            projectRes?.profile,
+          );
+          if (sec) sections.push(sec);
+        } catch (err) {
+          if (!preloadWarned) {
+            preloadWarned = true;
+            ctx?.ui?.notify(
+              `[supermemory] Preload warning: ${formatError(err)}`,
+              "warning",
+            );
+          }
         }
       }
 
@@ -138,7 +123,7 @@ export function registerSupermemoryLifecycle(
         if (cleaned.length >= MIN_AUTO_SEARCH_CHARS) {
           try {
             const searchRes = await client.search(
-              namespaces.projectNs,
+              projectNs,
               {
                 query: cleaned,
                 limit: 5,
@@ -190,7 +175,7 @@ export function registerSupermemoryLifecycle(
           ? cleaned.slice(0, MAX_CAPTURE_CHARS)
           : cleaned;
 
-      await client.add(namespaces.projectNs, {
+      await client.add(projectNs, {
         content,
         metadata: { source: "pi", kind: "exchange" },
       });
@@ -200,6 +185,6 @@ export function registerSupermemoryLifecycle(
   });
 
   return {
-    getNamespaces: () => namespaces,
+    getProjectNamespace: () => projectNs,
   };
 }

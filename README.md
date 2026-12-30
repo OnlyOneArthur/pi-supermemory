@@ -22,7 +22,6 @@ Example `~/.pi/agent/supermemory.json`:
 {
   "apiKey": "sm_...",
   "baseUrl": "https://api.supermemory.ai",
-  "userId": "arthur",
   "autoRecall": "hybrid",
   "autoSearchPerTurn": false,
   "autoCapture": false,
@@ -48,7 +47,7 @@ If no API key is configured, the extension disables itself cleanly with a single
 ## Modes
 
 ### Default: Credit-Safe Hybrid (`autoRecall: "hybrid"`)
-- **Session-start preload:** Fetches `user` and `project` profiles once per session and injects them as a hidden custom message (`display: false`) on the first `before_agent_start`. Never mutates `systemPrompt`, preserving prompt caching.
+- **Session-start preload:** Fetches the workspace profile once per session and injects it as a hidden custom message (`display: false`) on the first `before_agent_start`. Never mutates `systemPrompt`, preserving prompt caching.
 - **Post-compaction reinjection:** Re-injects the profile preload on the turn after `session_compact`.
 - **On-demand tool & commands:** Use the `supermemory` tool, `/remember`, and `/forget` when needed.
 - Set `"autoRecall": "off"` to disable preloading completely.
@@ -59,7 +58,7 @@ If no API key is configured, the extension disables itself cleanly with a single
 
 ## Agent Tool: `supermemory`
 
-Single tool supporting four actions across `project` (default) and `user` scopes:
+Single tool supporting four actions on the current workspace's shared Supermemory namespace:
 - `search` — semantic search (`query`, optional `limit` 1–20, default 5)
 - `add` — store a durable fact, decision, or preference (`content`)
 - `profile` — inspect static and dynamic profile entries
@@ -67,14 +66,13 @@ Single tool supporting four actions across `project` (default) and `user` scopes
 
 ## Slash Commands
 
-- `/remember [--user] <text>` — store a memory in project scope (or user scope with `--user`).
-- `/forget [--user] <query>` — preview semantic matches, pick one or all via interactive selector, confirm, and delete by ID.
+- `/remember <text>` — store a memory in the current workspace's namespace.
+- `/forget <query>` — preview semantic matches, pick one or all via interactive selector, confirm, and delete by ID.
 - `/supermemory-org [text|clear]` — view or edit Supermemory's organization-wide `organizationalContext` in Pi's multi-line editor (no args), set it directly (`<text>`), or clear it (`clear`). Requires an admin/owner API key; applies to new writes only.
 
-## Namespaces
+## Namespace
 
-- **Project (`project`, default):** Derives `repo_<sanitized-name>__<sha256-16>` from the normalized `origin` Git remote (or local realpath when no remote exists; worktrees share their main checkout unless `SUPERMEMORY_ISOLATE_WORKTREES=true`), matching the official Supermemory Antigravity, Claude Code, Codex, Cursor, and OpenCode plugins so all agents share one project memory space. Override with `SUPERMEMORY_REPO_TAG`.
-- **User (`user`):** `user_<sanitized-userId>` for cross-project personal preferences.
+Derives `repo_<sanitized-name>__<sha256-16>` from the normalized `origin` Git remote (or local realpath when no remote exists; worktrees share their main checkout unless `SUPERMEMORY_ISOLATE_WORKTREES=true`), matching the official Supermemory Antigravity, Claude Code, Codex, Cursor, and OpenCode plugins so all agents share one memory space per repository/folder. Override with `SUPERMEMORY_REPO_TAG`.
 
 ## Privacy & Cost Restraint
 

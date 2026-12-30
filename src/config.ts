@@ -7,7 +7,6 @@ export type AutoRecallMode = "hybrid" | "off";
 export interface SupermemoryConfig {
   apiKey: string;
   baseUrl: string;
-  userId: string;
   autoRecall: AutoRecallMode;
   autoSearchPerTurn: boolean;
   autoCapture: boolean;
@@ -24,14 +23,6 @@ export interface LoadConfigOptions {
 
 const DEFAULT_BASE_URL = "https://api.supermemory.ai";
 const warnedPermissionPaths = new Set<string>();
-
-function defaultUserId(): string {
-  try {
-    return os.userInfo().username || "default";
-  } catch {
-    return "default";
-  }
-}
 
 function parseEnvBool(value: string | undefined): boolean | undefined {
   if (value === undefined) return undefined;
@@ -54,7 +45,6 @@ export function loadConfig(options: LoadConfigOptions = {}): SupermemoryConfig {
   const config: SupermemoryConfig = {
     apiKey: "",
     baseUrl: DEFAULT_BASE_URL,
-    userId: defaultUserId(),
     autoRecall: "hybrid",
     autoSearchPerTurn: false,
     autoCapture: false,
@@ -85,9 +75,6 @@ export function loadConfig(options: LoadConfigOptions = {}): SupermemoryConfig {
 
         if (typeof parsed.baseUrl === "string" && parsed.baseUrl.trim()) {
           config.baseUrl = parsed.baseUrl.trim();
-        }
-        if (typeof parsed.userId === "string" && parsed.userId.trim()) {
-          config.userId = parsed.userId.trim();
         }
         if (parsed.autoRecall === "hybrid" || parsed.autoRecall === "off") {
           config.autoRecall = parsed.autoRecall;

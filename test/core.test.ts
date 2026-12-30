@@ -9,8 +9,6 @@ import {
   findProjectRoot,
   normalizeGitRemote,
   resolveProjectNamespace,
-  resolveUserNamespace,
-  sanitizeSegment,
 } from "../src/scope.js";
 
 const tmpDirs: string[] = [];
@@ -40,7 +38,6 @@ describe("loadConfig", () => {
     expect(cfg.maxContextChars).toBe(4000);
     expect(cfg.searchThreshold).toBe(0.5);
     expect(cfg.addInstructions).toBeUndefined();
-    expect(cfg.userId.length).toBeGreaterThan(0);
   });
 
   it("applies precedence: env > file > defaults", () => {
@@ -78,7 +75,6 @@ describe("loadConfig", () => {
 
     expect(cfg.apiKey).toBe("sm_env_key");
     expect(cfg.baseUrl).toBe("https://env.example.com");
-    expect(cfg.userId).toBe("alice");
     expect(cfg.autoRecall).toBe("off");
     expect(cfg.autoSearchPerTurn).toBe(true);
     expect(cfg.autoCapture).toBe(true);
@@ -216,12 +212,6 @@ describe("scope", () => {
       if (prev === undefined) delete process.env.SUPERMEMORY_REPO_TAG;
       else process.env.SUPERMEMORY_REPO_TAG = prev;
     }
-  });
-
-  it("sanitizes segments and user namespaces", () => {
-    expect(sanitizeSegment("My Repo!! Name__1")).toBe("my-repo-name__1");
-    expect(sanitizeSegment("a".repeat(60), 40).length).toBeLessThanOrEqual(40);
-    expect(resolveUserNamespace("Arthur@Home")).toBe("user_arthur-home");
   });
 });
 

@@ -11,7 +11,6 @@ function makeConfig(overrides: Partial<SupermemoryConfig> = {}): SupermemoryConf
   return {
     apiKey: "sm_test_key",
     baseUrl: "https://api.supermemory.ai",
-    userId: "arthur",
     autoRecall: "hybrid",
     autoSearchPerTurn: false,
     autoCapture: false,
@@ -163,6 +162,7 @@ describe("supermemory tool", () => {
     await fake.emit("session_start", { type: "session_start", reason: "startup" }, ctx);
     const tool = fake.tools.get("supermemory");
     expect(tool).toBeDefined();
+    expect(tool.parameters.properties.scope).toBeUndefined();
 
     // search
     const searchRes = await tool.execute("c1", { action: "search", query: "testing", limit: 50 });
@@ -173,14 +173,13 @@ describe("supermemory tool", () => {
     );
     expect(searchRes.content[0].text).toContain("Uses Vitest for testing");
 
-    // add (user scope + stripPrivate)
+    // add (stripPrivate)
     const addRes = await tool.execute("c2", {
       action: "add",
-      scope: "user",
       content: "Likes dark mode <private>secret</private>",
     });
     expect(mocks.add).toHaveBeenCalledWith(
-      "user_arthur",
+      DEMO_PROJECT_NS,
       { content: "Likes dark mode", metadata: { source: "pi" } },
       undefined,
     );
@@ -192,8 +191,8 @@ describe("supermemory tool", () => {
     ).rejects.toThrow(/Nothing to store/);
 
     // profile
-    const profRes = await tool.execute("c4", { action: "profile", scope: "user" });
-    expect(mocks.profile).toHaveBeenCalledWith("user_arthur", undefined, undefined);
+    const profRes = await tool.execute("c4", { action: "profile" });
+    expect(mocks.profile).toHaveBeenCalledWith(DEMO_PROJECT_NS, undefined, undefined);
     expect(profRes.content[0].text).toContain("Prefers TypeScript");
 
     // forget with query only -> dryRun: true, memories.forget NOT called
@@ -224,7 +223,7 @@ describe("supermemory tool", () => {
       createClient: () => makeFakeClient().client,
     })(fakeDefault.pi);
     const defaultGuidelines: string[] = fakeDefault.tools.get("supermemory").promptGuidelines;
-    expect(defaultGuidelines).toHaveLength(5);
+    expect(defaultGuidelines).toHaveLength(4);
 
     const fakeCustom = makeFakePi();
     createExtension({
@@ -232,8 +231,8 @@ describe("supermemory tool", () => {
       createClient: () => makeFakeClient().client,
     })(fakeCustom.pi);
     const customGuidelines: string[] = fakeCustom.tools.get("supermemory").promptGuidelines;
-    expect(customGuidelines).toHaveLength(6);
-    expect(customGuidelines[5]).toBe('Additional rules for action "add": One line, max 15 words.');
+    expect(customGuidelines).toHaveLength(5);
+    expect(customGuidelines[4]).toBe('Additional rules for action "add": One line, max 15 words.');
   });
 });
 
@@ -256,10 +255,15 @@ describe("lifecycle", () => {
     );
     expect(first?.message?.customType).toBe("supermemory-context");
     expect(first?.message?.display).toBe(false);
-    expect(first?.message?.content).toContain("User profile");
+    expect(first?.message?.content).not.toContain("User profile");
     expect(first?.message?.content).toContain("Project memories");
     expect(first?.systemPrompt).toBeUndefined();
-    expect(mocks.profile).toHaveBeenCalledTimes(2);
+    expect(mocks.profile).toHaveBeenCalledTimes(1);
+    expect(mocks.profile).toHaveBeenCalledWith(
+      DEMO_PROJECT_NS,
+      undefined,
+      expect.objectContaining({ timeoutInSeconds: 8, maxRetries: 1 }),
+    );
 
     // Second turn: no preload
     const second = await fake.emit(
@@ -268,7 +272,7 @@ describe("lifecycle", () => {
       ctx,
     );
     expect(second).toBeUndefined();
-    expect(mocks.profile).toHaveBeenCalledTimes(2);
+    expect(mocks.profile).toHaveBeenCalledTimes(1);
 
     // After session_compact: preload again
     await fake.emit("session_compact", { type: "session_compact" }, ctx);
@@ -279,7 +283,7 @@ describe("lifecycle", () => {
     );
     expect(third?.message?.customType).toBe("supermemory-context");
     expect(third?.systemPrompt).toBeUndefined();
-    expect(mocks.profile).toHaveBeenCalledTimes(4);
+    expect(mocks.profile).toHaveBeenCalledTimes(2);
   });
 
   it("skips preload when autoRecall is off", async () => {
@@ -427,7 +431,7 @@ describe("lifecycle", () => {
 });
 
 describe("commands", () => {
-  it("/remember stores memory in project or --user scope with privacy stripping", async () => {
+  it("/remember stores memory in project namespace with privacy stripping", async () => {
     const fake = makeFakePi();
     const mocks = makeFakeClient();
     createExtension({
@@ -439,14 +443,14 @@ describe("commands", () => {
     await fake.emit("session_start", { type: "session_start", reason: "startup" }, ctx);
 
     const remember = fake.commands.get("remember");
-    await remember.handler("--user Prefers pnpm <private>pw</private>", ctx);
+    await remember.handler("Prefers pnpm <private>pw</private>", ctx);
 
-    expect(mocks.add).toHaveBeenCalledWith("user_arthur", {
+    expect(mocks.add).toHaveBeenCalledWith(DEMO_PROJECT_NS, {
       content: "Prefers pnpm",
       metadata: { source: "pi" },
     });
     expect(ctx.ui.notify).toHaveBeenCalledWith(
-      expect.stringContaining("Remembered in user scope"),
+      expect.stringContaining("Remembered (doc_1, queued)."),
       "info",
     );
   });
