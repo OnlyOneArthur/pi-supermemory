@@ -1,0 +1,54 @@
+{
+  "name": "@modularmachinery/pi-supermemory",
+  "version": "0.1.0",
+  "description": "Self-owned Supermemory v5 memory extension for Pi coding agent",
+  "license": "MIT",
+  "author": "Arthur",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "pi": {
+    "extensions": [
+      "./dist/index.js"
+    ]
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "memory",
+    "supermemory"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "supermemory": "^5.1.8"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-ai": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.12.0",
+    "@earendil-works/pi-ai": "^1.12.0",
+    "@types/node": "^22.0.0",
+    "typebox": "^1.4.13",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}
