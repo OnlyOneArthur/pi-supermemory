@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -6,6 +7,7 @@ import { loadConfig } from "../src/config.js";
 import { stripPrivate } from "../src/privacy.js";
 import {
   findProjectRoot,
+  normalizeGitRemote,
   resolveProjectNamespace,
   resolveUserNamespace,
   sanitizeSegment,
@@ -157,22 +159,63 @@ describe("scope", () => {
     expect(findProjectRoot(nested)).toBe(root);
   });
 
-  it("falls back to cwd when no .git exists and uses MCP-aligned sm_project_ prefix", () => {
+  it("falls back to cwd when no .git exists and uses shared repo_<name>__<hash16> format", () => {
     const dir = makeTempDir("sm-nogit-");
     expect(findProjectRoot(dir)).toBe(dir);
     const ns = resolveProjectNamespace(dir);
-    expect(ns).toBe(`sm_project_${sanitizeSegment(path.basename(dir), 80)}`);
-    expect(ns).toMatch(/^sm_project_[a-z0-9_-]+$/);
+    expect(ns).toMatch(/^repo_[a-z0-9_]+__[0-9a-f]{16}$/);
   });
 
-  it("maps identically named repos to the same sm_project_ namespace", () => {
+  it("isolates identically named non-remote repos by realpath hash", () => {
     const a = path.join(makeTempDir("sm-a-"), "MyApp");
     const b = path.join(makeTempDir("sm-b-"), "MyApp");
     fs.mkdirSync(path.join(a, ".git"), { recursive: true });
     fs.mkdirSync(path.join(b, ".git"), { recursive: true });
 
-    expect(resolveProjectNamespace(a)).toBe("sm_project_myapp");
-    expect(resolveProjectNamespace(b)).toBe("sm_project_myapp");
+    const nsA = resolveProjectNamespace(a);
+    const nsB = resolveProjectNamespace(b);
+    expect(nsA).toMatch(/^repo_myapp__[0-9a-f]{16}$/);
+    expect(nsB).toMatch(/^repo_myapp__[0-9a-f]{16}$/);
+    expect(nsA).not.toBe(nsB);
+  });
+
+  it("shares the exact repo_<name>__<hash16> namespace across clones with normalized git remotes", () => {
+    const cloneA = path.join(makeTempDir("sm-clone-a-"), "folder-a");
+    const cloneB = path.join(makeTempDir("sm-clone-b-"), "folder-b");
+    fs.mkdirSync(cloneA, { recursive: true });
+    fs.mkdirSync(cloneB, { recursive: true });
+
+    execFileSync("git", ["init"], { cwd: cloneA, stdio: "ignore" });
+    execFileSync(
+      "git",
+      ["remote", "add", "origin", "https://github.com/OnlyOneArthur/pi-supermemory.git"],
+      { cwd: cloneA, stdio: "ignore" },
+    );
+
+    execFileSync("git", ["init"], { cwd: cloneB, stdio: "ignore" });
+    execFileSync(
+      "git",
+      ["remote", "add", "origin", "git@github.com:OnlyOneArthur/pi-supermemory.git"],
+      { cwd: cloneB, stdio: "ignore" },
+    );
+
+    expect(normalizeGitRemote("https://github.com/OnlyOneArthur/pi-supermemory.git")).toBe(
+      "github.com/onlyonearthur/pi-supermemory",
+    );
+    expect(resolveProjectNamespace(cloneA)).toBe("repo_pi_supermemory__2e961365d5fe2fd1");
+    expect(resolveProjectNamespace(cloneB)).toBe("repo_pi_supermemory__2e961365d5fe2fd1");
+  });
+
+  it("honors SUPERMEMORY_REPO_TAG override", () => {
+    const dir = makeTempDir("sm-override-");
+    const prev = process.env.SUPERMEMORY_REPO_TAG;
+    process.env.SUPERMEMORY_REPO_TAG = "custom_space";
+    try {
+      expect(resolveProjectNamespace(dir)).toBe("custom_space");
+    } finally {
+      if (prev === undefined) delete process.env.SUPERMEMORY_REPO_TAG;
+      else process.env.SUPERMEMORY_REPO_TAG = prev;
+    }
   });
 
   it("sanitizes segments and user namespaces", () => {

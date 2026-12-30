@@ -40,6 +40,8 @@ Example `~/.pi/agent/supermemory.json`:
 | `SUPERMEMORY_BASE_URL` | Overrides `baseUrl` |
 | `SUPERMEMORY_AUTO_SEARCH_PER_TURN` | `"1"` / `"true"` enables per-turn semantic search |
 | `SUPERMEMORY_AUTO_CAPTURE` | `"1"` / `"true"` enables automatic capture on `agent_end` |
+| `SUPERMEMORY_REPO_TAG` | Overrides the derived project namespace |
+| `SUPERMEMORY_ISOLATE_WORKTREES` | `"true"` keys git worktrees by worktree path instead of main repo / remote |
 
 If no API key is configured, the extension disables itself cleanly with a single warning on `session_start` and makes zero network calls.
 
@@ -71,7 +73,7 @@ Single tool supporting four actions across `project` (default) and `user` scopes
 
 ## Namespaces
 
-- **Project (`project`, default):** Walks up from `cwd` to find `.git` (directory or worktree file), falling back to `cwd`, and derives `sm_project_<sanitized-basename>` (matches Supermemory MCP `x-sm-project: <basename>`).
+- **Project (`project`, default):** Derives `repo_<sanitized-name>__<sha256-16>` from the normalized `origin` Git remote (or local realpath when no remote exists; worktrees share their main checkout unless `SUPERMEMORY_ISOLATE_WORKTREES=true`), matching the official Supermemory Antigravity, Claude Code, Codex, Cursor, and OpenCode plugins so all agents share one project memory space. Override with `SUPERMEMORY_REPO_TAG`.
 - **User (`user`):** `user_<sanitized-userId>` for cross-project personal preferences.
 
 ## Privacy & Cost Restraint
