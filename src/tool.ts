@@ -188,6 +188,16 @@ export function registerSupermemoryTool(
   config: SupermemoryConfig,
 ): void {
   const exec = buildToolExecute(client, getNamespaces, config);
+  const promptGuidelines = [
+    'Use supermemory with action "search" when recalling prior project decisions, conventions, or context not in the current conversation',
+    'Use supermemory with action "add" to store one concise, standalone durable fact per call (preferences, architectural decisions, conventions, or gotchas with concrete names/paths/versions; skip debug chatter and never store secrets)',
+    'Use supermemory with action "profile" to inspect the maintained static/dynamic profile for a scope',
+    'Use supermemory with action "forget" by memory_id to remove outdated or wrong memories; passing only query runs a dry-run preview without deleting',
+    'Default scope is "project"; use scope "user" only for cross-project personal preferences',
+    ...(config.addInstructions
+      ? [`Additional rules for action "add": ${config.addInstructions}`]
+      : []),
+  ];
 
   pi.registerTool({
     name: "supermemory",
@@ -195,13 +205,7 @@ export function registerSupermemoryTool(
     description:
       "Search, add, inspect profile, or forget persistent memories via Supermemory v5. Default scope is 'project' (this repository); use 'user' only for cross-project personal preferences.",
     promptSnippet: "Persistent project and user memory via Supermemory",
-    promptGuidelines: [
-      'Use supermemory with action "search" when recalling prior project decisions, conventions, or context not in the current conversation',
-      'Use supermemory with action "add" to store durable facts, architectural decisions, or user preferences',
-      'Use supermemory with action "profile" to inspect the maintained static/dynamic profile for a scope',
-      'Use supermemory with action "forget" by memory_id to remove outdated or wrong memories; passing only query runs a dry-run preview without deleting',
-      'Default scope is "project"; use scope "user" only for cross-project personal preferences',
-    ],
+    promptGuidelines,
     parameters: Type.Object({
       action: StringEnum(["search", "add", "forget", "profile"] as const, {
         description:

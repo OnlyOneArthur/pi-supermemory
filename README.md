@@ -27,7 +27,8 @@ Example `~/.pi/agent/supermemory.json`:
   "autoSearchPerTurn": false,
   "autoCapture": false,
   "maxContextChars": 4000,
-  "searchThreshold": 0.5
+  "searchThreshold": 0.5,
+  "addInstructions": "Optional custom guidance appended to the tool's add rules"
 }
 ```
 

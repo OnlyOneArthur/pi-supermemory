@@ -37,6 +37,7 @@ describe("loadConfig", () => {
     expect(cfg.autoCapture).toBe(false);
     expect(cfg.maxContextChars).toBe(4000);
     expect(cfg.searchThreshold).toBe(0.5);
+    expect(cfg.addInstructions).toBeUndefined();
     expect(cfg.userId.length).toBeGreaterThan(0);
   });
 
@@ -56,6 +57,7 @@ describe("loadConfig", () => {
         autoCapture: false,
         maxContextChars: 2500,
         searchThreshold: 0.7,
+        addInstructions: "  Keep memories under 15 words.  ",
       }),
       { mode: 0o600 },
     );
@@ -80,6 +82,7 @@ describe("loadConfig", () => {
     expect(cfg.autoCapture).toBe(true);
     expect(cfg.maxContextChars).toBe(2500);
     expect(cfg.searchThreshold).toBe(0.7);
+    expect(cfg.addInstructions).toBe("Keep memories under 15 words.");
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -89,7 +92,7 @@ describe("loadConfig", () => {
     fs.mkdirSync(cfgDir, { recursive: true });
     fs.writeFileSync(
       path.join(cfgDir, "supermemory.json"),
-      JSON.stringify({ apiKey: "   \t\n  " }),
+      JSON.stringify({ apiKey: "   \t\n  ", addInstructions: "   " }),
       { mode: 0o600 },
     );
 
@@ -99,6 +102,7 @@ describe("loadConfig", () => {
       warn: vi.fn(),
     });
     expect(cfg.apiKey).toBe("");
+    expect(cfg.addInstructions).toBeUndefined();
   });
 
   it("warns and falls back to defaults on invalid JSON", () => {

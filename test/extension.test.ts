@@ -203,6 +203,25 @@ describe("supermemory tool", () => {
     );
     expect(delRes.content[0].text).toContain("Forgot 1");
   });
+
+  it("appends custom addInstructions to promptGuidelines only when configured", () => {
+    const fakeDefault = makeFakePi();
+    createExtension({
+      loadConfig: () => makeConfig(),
+      createClient: () => makeFakeClient().client,
+    })(fakeDefault.pi);
+    const defaultGuidelines: string[] = fakeDefault.tools.get("supermemory").promptGuidelines;
+    expect(defaultGuidelines).toHaveLength(5);
+
+    const fakeCustom = makeFakePi();
+    createExtension({
+      loadConfig: () => makeConfig({ addInstructions: "One line, max 15 words." }),
+      createClient: () => makeFakeClient().client,
+    })(fakeCustom.pi);
+    const customGuidelines: string[] = fakeCustom.tools.get("supermemory").promptGuidelines;
+    expect(customGuidelines).toHaveLength(6);
+    expect(customGuidelines[5]).toBe('Additional rules for action "add": One line, max 15 words.');
+  });
 });
 
 describe("lifecycle", () => {

@@ -13,6 +13,7 @@ export interface SupermemoryConfig {
   autoCapture: boolean;
   maxContextChars: number;
   searchThreshold: number;
+  addInstructions?: string;
 }
 
 export interface LoadConfigOptions {
@@ -111,6 +112,9 @@ export function loadConfig(options: LoadConfigOptions = {}): SupermemoryConfig {
           parsed.searchThreshold <= 1
         ) {
           config.searchThreshold = parsed.searchThreshold;
+        }
+        if (typeof parsed.addInstructions === "string" && parsed.addInstructions.trim()) {
+          config.addInstructions = parsed.addInstructions.trim();
         }
       }
     } catch {
