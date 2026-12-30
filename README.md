@@ -69,7 +69,7 @@ Single tool supporting four actions across `project` (default) and `user` scopes
 
 ## Namespaces
 
-- **Project (`project`, default):** Walks up from `cwd` to find `.git` (directory or worktree file), falling back to `cwd`, and derives `proj_<sanitized-basename>_<sha256-prefix-8>`.
+- **Project (`project`, default):** Walks up from `cwd` to find `.git` (directory or worktree file), falling back to `cwd`, and derives `sm_project_<sanitized-basename>` (matches Supermemory MCP `x-sm-project: <basename>`).
 - **User (`user`):** `user_<sanitized-userId>` for cross-project personal preferences.
 
 ## Privacy & Cost Restraint

@@ -153,13 +153,22 @@ describe("scope", () => {
     expect(findProjectRoot(nested)).toBe(root);
   });
 
-  it("falls back to cwd when no .git exists and produces deterministic hash", () => {
+  it("falls back to cwd when no .git exists and uses MCP-aligned sm_project_ prefix", () => {
     const dir = makeTempDir("sm-nogit-");
     expect(findProjectRoot(dir)).toBe(dir);
-    const ns1 = resolveProjectNamespace(dir);
-    const ns2 = resolveProjectNamespace(dir);
-    expect(ns1).toBe(ns2);
-    expect(ns1).toMatch(/^proj_[a-z0-9_-]+_[0-9a-f]{8}$/);
+    const ns = resolveProjectNamespace(dir);
+    expect(ns).toBe(`sm_project_${sanitizeSegment(path.basename(dir), 80)}`);
+    expect(ns).toMatch(/^sm_project_[a-z0-9_-]+$/);
+  });
+
+  it("maps identically named repos to the same sm_project_ namespace", () => {
+    const a = path.join(makeTempDir("sm-a-"), "MyApp");
+    const b = path.join(makeTempDir("sm-b-"), "MyApp");
+    fs.mkdirSync(path.join(a, ".git"), { recursive: true });
+    fs.mkdirSync(path.join(b, ".git"), { recursive: true });
+
+    expect(resolveProjectNamespace(a)).toBe("sm_project_myapp");
+    expect(resolveProjectNamespace(b)).toBe("sm_project_myapp");
   });
 
   it("sanitizes segments and user namespaces", () => {

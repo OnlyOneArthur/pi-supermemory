@@ -154,7 +154,7 @@ describe("supermemory tool", () => {
     // search
     const searchRes = await tool.execute("c1", { action: "search", query: "testing", limit: 50 });
     expect(mocks.search).toHaveBeenCalledWith(
-      expect.stringMatching(/^proj_demo-project_/),
+      "sm_project_demo-project",
       expect.objectContaining({ query: "testing", limit: 20, threshold: 0.5 }),
       undefined,
     );
@@ -186,7 +186,7 @@ describe("supermemory tool", () => {
     // forget with query only -> dryRun: true, memories.forget NOT called
     const dryRes = await tool.execute("c5", { action: "forget", query: "matching" });
     expect(mocks.forgetMatching).toHaveBeenCalledWith(
-      expect.stringMatching(/^proj_demo-project_/),
+      "sm_project_demo-project",
       { query: "matching", dryRun: true },
       undefined,
     );
@@ -197,7 +197,7 @@ describe("supermemory tool", () => {
     // forget with memory_id -> calls memories.forget
     const delRes = await tool.execute("c6", { action: "forget", memory_id: "mem_1" });
     expect(mocks.forget).toHaveBeenCalledWith(
-      expect.stringMatching(/^proj_demo-project_/),
+      "sm_project_demo-project",
       { ids: ["mem_1"] },
       undefined,
     );
@@ -380,7 +380,7 @@ describe("lifecycle", () => {
     );
     expect(mocksOn.add).toHaveBeenCalledTimes(1);
     expect(mocksOn.add).toHaveBeenCalledWith(
-      expect.stringMatching(/^proj_demo-project_/),
+      "sm_project_demo-project",
       expect.objectContaining({
         content: "User: We use Vitest \n\nAssistant: Noted, Vitest is configured.".replace(
           "Vitest \n",
@@ -442,7 +442,7 @@ describe("commands", () => {
     ctx.ui.confirm.mockResolvedValueOnce(true);
     await forgetCmd.handler("matching", ctx);
     expect(mocks.forget).toHaveBeenCalledWith(
-      expect.stringMatching(/^proj_demo-project_/),
+      "sm_project_demo-project",
       { ids: ["mem_1111aaaa"] },
     );
 

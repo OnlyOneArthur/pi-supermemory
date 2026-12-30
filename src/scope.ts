@@ -1,4 +1,3 @@
-import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -41,9 +40,9 @@ export function findProjectRoot(cwd: string): string {
 
 export function resolveProjectNamespace(cwd: string): string {
   const root = findProjectRoot(cwd);
-  const base = sanitizeSegment(path.basename(root), 40);
-  const hash = crypto.createHash("sha256").update(root).digest("hex").slice(0, 8);
-  return `proj_${base}_${hash}`;
+  // shortcut: omits path hash to match Supermemory MCP `sm_project_<name>`; two repos with identical folder names share a namespace.
+  const base = sanitizeSegment(path.basename(root), 80);
+  return `sm_project_${base}`;
 }
 
 export function resolveUserNamespace(userId: string): string {

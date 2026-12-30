@@ -1,6 +1,6 @@
 {
   "name": "@modularmachinery/pi-supermemory",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Self-owned Supermemory v5 memory extension for Pi coding agent",
   "license": "MIT",
   "author": "Arthur",
