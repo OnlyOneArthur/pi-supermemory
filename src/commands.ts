@@ -129,4 +129,65 @@ export function registerSupermemoryCommands(
       }
     },
   });
+
+  pi.registerCommand("supermemory-org", {
+    description:
+      "View, edit, or clear Supermemory org-wide context (no args opens editor; pass <text> or clear)",
+    async handler(args, ctx) {
+      const trimmed = args.trim();
+      try {
+        if (trimmed === "clear") {
+          await client.organization.update({ organizationalContext: null });
+          ctx.ui.notify("Cleared Supermemory organizational context.", "info");
+          return;
+        }
+
+        if (trimmed) {
+          await client.organization.update({ organizationalContext: trimmed });
+          ctx.ui.notify("Updated Supermemory organizational context.", "info");
+          return;
+        }
+
+        const current = (await client.organization.get()).organizationalContext ?? "";
+        if (!ctx.hasUI) {
+          ctx.ui.notify(
+            current
+              ? `Organizational context:\n${current}`
+              : "Organizational context is not set.",
+            "info",
+          );
+          return;
+        }
+
+        const edited = await ctx.ui.editor(
+          "Supermemory organizational context (empty to clear)",
+          current,
+        );
+        if (edited === undefined) {
+          return;
+        }
+
+        const next = edited.trim();
+        if (next === current.trim()) {
+          ctx.ui.notify("No changes to organizational context.", "info");
+          return;
+        }
+
+        await client.organization.update({
+          organizationalContext: next || null,
+        });
+        ctx.ui.notify(
+          next
+            ? "Updated Supermemory organizational context."
+            : "Cleared Supermemory organizational context.",
+          "info",
+        );
+      } catch (err) {
+        ctx.ui.notify(
+          `Failed to update organizational context: ${formatError(err)}`,
+          "error",
+        );
+      }
+    },
+  });
 }

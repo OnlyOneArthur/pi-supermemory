@@ -10,6 +10,7 @@ export type SupermemoryClientLike = Pick<
   "add" | "search" | "profile"
 > & {
   memories: Pick<Supermemory["memories"], "forget" | "forgetMatching">;
+  organization: Pick<Supermemory["organization"], "get" | "update">;
 };
 
 export const MAX_OUTPUT_BYTES = 50_000;

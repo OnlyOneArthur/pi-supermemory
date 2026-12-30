@@ -67,6 +67,7 @@ Single tool supporting four actions across `project` (default) and `user` scopes
 
 - `/remember [--user] <text>` — store a memory in project scope (or user scope with `--user`).
 - `/forget [--user] <query>` — preview semantic matches, pick one or all via interactive selector, confirm, and delete by ID.
+- `/supermemory-org [text|clear]` — view or edit Supermemory's organization-wide `organizationalContext` in Pi's multi-line editor (no args), set it directly (`<text>`), or clear it (`clear`). Requires an admin/owner API key; applies to new writes only.
 
 ## Namespaces
 

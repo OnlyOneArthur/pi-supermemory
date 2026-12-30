@@ -54,15 +54,24 @@ function makeFakeClient() {
       { id: "mem_2222bbbb", memory: "Second matching memory" },
     ],
   }));
+  const orgGet = vi.fn(async () => ({
+    organizationalContext: "Existing org context" as string | null,
+    namespaceCount: 2,
+  }));
+  const orgUpdate = vi.fn(async () => ({
+    organizationalContext: "Updated org context" as string | null,
+    namespaceCount: 2,
+  }));
 
   const client = {
     add,
     search,
     profile,
     memories: { forget, forgetMatching },
+    organization: { get: orgGet, update: orgUpdate },
   } as unknown as SupermemoryClientLike;
 
-  return { client, add, search, profile, forget, forgetMatching };
+  return { client, add, search, profile, forget, forgetMatching, orgGet, orgUpdate };
 }
 
 function makeFakePi() {
@@ -105,6 +114,7 @@ function makeCtx(overrides: Record<string, any> = {}) {
       notify: vi.fn(),
       select: vi.fn(),
       confirm: vi.fn(),
+      editor: vi.fn(),
     },
     ...overrides,
   };
@@ -471,6 +481,69 @@ describe("commands", () => {
     expect(headlessCtx.ui.notify).toHaveBeenCalledWith(
       expect.stringContaining("interactive UI"),
       "warning",
+    );
+  });
+
+  it("/supermemory-org supports direct set, clear, interactive editor, cancel, unchanged, and headless view", async () => {
+    const fake = makeFakePi();
+    const mocks = makeFakeClient();
+    createExtension({
+      loadConfig: () => makeConfig(),
+      createClient: () => mocks.client,
+    })(fake.pi);
+
+    const ctx = makeCtx();
+    const orgCmd = fake.commands.get("supermemory-org");
+    expect(orgCmd).toBeDefined();
+
+    // Direct set
+    await orgCmd.handler("Personal + college + coding memory", ctx);
+    expect(mocks.orgUpdate).toHaveBeenCalledWith({
+      organizationalContext: "Personal + college + coding memory",
+    });
+
+    // Clear
+    await orgCmd.handler("clear", ctx);
+    expect(mocks.orgUpdate).toHaveBeenLastCalledWith({
+      organizationalContext: null,
+    });
+
+    // Editor cancel -> no update
+    mocks.orgUpdate.mockClear();
+    ctx.ui.editor.mockResolvedValueOnce(undefined);
+    await orgCmd.handler("", ctx);
+    expect(mocks.orgGet).toHaveBeenCalledTimes(1);
+    expect(ctx.ui.editor).toHaveBeenCalledWith(
+      expect.stringContaining("organizational context"),
+      "Existing org context",
+    );
+    expect(mocks.orgUpdate).not.toHaveBeenCalled();
+
+    // Editor unchanged -> no update
+    ctx.ui.editor.mockResolvedValueOnce("  Existing org context  ");
+    await orgCmd.handler("", ctx);
+    expect(mocks.orgUpdate).not.toHaveBeenCalled();
+
+    // Editor edit -> updates
+    ctx.ui.editor.mockResolvedValueOnce("New multiline\ncontext");
+    await orgCmd.handler("", ctx);
+    expect(mocks.orgUpdate).toHaveBeenCalledWith({
+      organizationalContext: "New multiline\ncontext",
+    });
+
+    // Editor cleared -> null
+    ctx.ui.editor.mockResolvedValueOnce("   ");
+    await orgCmd.handler("", ctx);
+    expect(mocks.orgUpdate).toHaveBeenLastCalledWith({
+      organizationalContext: null,
+    });
+
+    // Headless view
+    const headlessCtx = makeCtx({ hasUI: false });
+    await orgCmd.handler("", headlessCtx);
+    expect(headlessCtx.ui.notify).toHaveBeenCalledWith(
+      expect.stringContaining("Existing org context"),
+      "info",
     );
   });
 });
